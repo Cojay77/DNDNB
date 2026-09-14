@@ -36,24 +36,55 @@ class SessionCard extends ConsumerStatefulWidget {
   final String userId;
   /// When true, an edit button for MJ notes is shown
   final bool isAdmin;
+  final bool isHighlighted;
 
   const SessionCard({
     super.key,
     required this.session,
     required this.userId,
     this.isAdmin = false,
+    this.isHighlighted = false,
   });
 
   @override
   ConsumerState<SessionCard> createState() => _SessionCardState();
 }
 
-class _SessionCardState extends ConsumerState<SessionCard> {
+class _SessionCardState extends ConsumerState<SessionCard> with SingleTickerProviderStateMixin {
   final TextEditingController _beerController = TextEditingController();
+  AnimationController? _highlightController;
+  Animation<double>? _highlightAnimation;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.isHighlighted) {
+      _highlightController = AnimationController(
+        vsync: this,
+        duration: const Duration(milliseconds: 900),
+      );
+      _highlightAnimation = CurvedAnimation(
+        parent: _highlightController!,
+        curve: Curves.easeInOut,
+      );
+
+      _playHighlight();
+    }
+  }
+
+  Future<void> _playHighlight() async {
+    for (int i = 0; i < 3; i++) {
+      if (!mounted) return;
+      await _highlightController!.forward();
+      if (!mounted) return;
+      await _highlightController!.reverse();
+    }
+  }
 
   @override
   void dispose() {
     _beerController.dispose();
+    _highlightController?.dispose();
     super.dispose();
   }
 
@@ -99,133 +130,161 @@ class _SessionCardState extends ConsumerState<SessionCard> {
     return Stack(
       clipBehavior: Clip.none,
       children: [
-        Card(
-          margin: const EdgeInsets.symmetric(
-              horizontal: DndSpacing.md, vertical: 10),
-          child: ExpansionTile(
-            leading: Stack(
-              clipBehavior: Clip.none,
-              children: [
-                const Icon(Icons.calendar_month_outlined),
-                if (session.notes.isNotEmpty)
-                  Positioned(
-                    right: -3,
-                    top: -3,
-                    child: Container(
-                      width: 9,
-                      height: 9,
+        AnimatedBuilder(
+          animation: _highlightAnimation ?? const AlwaysStoppedAnimation<double>(0.0),
+          builder: (context, child) {
+            final value = _highlightAnimation?.value ?? 0.0;
+            return Container(
+              margin: const EdgeInsets.symmetric(
+                  horizontal: DndSpacing.md, vertical: 10),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(16),
+                boxShadow: value > 0.01
+                    ? [
+                        BoxShadow(
+                          color: DndColors.fire.withValues(alpha: 0.6 * value),
+                          blurRadius: 20 * value,
+                          spreadRadius: 4 * value,
+                        )
+                      ]
+                    : null,
+              ),
+              child: child,
+            );
+          },
+          child: Card(
+            margin: EdgeInsets.zero,
+            child: ExpansionTile(
+              leading: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  const Icon(Icons.calendar_month_outlined),
+                  if (session.notes.isNotEmpty)
+                    Positioned(
+                      right: -3,
+                      top: -3,
+                      child: Container(
+                        width: 9,
+                        height: 9,
+                        decoration: BoxDecoration(
+                          color: DndColors.amber,
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                              color: DndColors.card, width: 1.5),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
+              tilePadding: const EdgeInsets.symmetric(
+                  horizontal: DndSpacing.md, vertical: 10),
+              title: Text(
+                _shortDate(session.date),
+                style: const TextStyle(
+                    fontSize: 18, fontWeight: FontWeight.bold),
+              ),
+              subtitle: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (session.title.isNotEmpty)
+                    Text(
+                      session.title,
+                      style: const TextStyle(
+                          fontSize: 13, fontStyle: FontStyle.italic),
+                    ),
+                  if (countdown.isNotEmpty) ...[
+                    const SizedBox(height: 4),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 7, vertical: 2),
                       decoration: BoxDecoration(
-                        color: DndColors.amber,
-                        shape: BoxShape.circle,
+                        color: DndColors.fire.withValues(alpha: 0.15),
+                        borderRadius: BorderRadius.circular(6),
                         border: Border.all(
-                            color: DndColors.card, width: 1.5),
+                            color: DndColors.fire.withValues(alpha: 0.35)),
+                      ),
+                      child: Text(
+                        countdown,
+                        style: TextStyle(
+                          fontSize: 10,
+                          color: DndColors.fire,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
-                  ),
-              ],
-            ),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-            ),
-            tilePadding: const EdgeInsets.symmetric(
-                horizontal: DndSpacing.md, vertical: 10),
-            title: Text(
-              _shortDate(session.date),
-              style: const TextStyle(
-                  fontSize: 18, fontWeight: FontWeight.bold),
-            ),
-            subtitle: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (session.title.isNotEmpty)
-                  Text(
-                    session.title,
-                    style: const TextStyle(
-                        fontSize: 13, fontStyle: FontStyle.italic),
-                  ),
-                if (countdown.isNotEmpty) ...[
+                  ],
                   const SizedBox(height: 4),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 7, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: DndColors.fire.withValues(alpha: 0.15),
-                      borderRadius: BorderRadius.circular(6),
-                      border: Border.all(
-                          color: DndColors.fire.withValues(alpha: 0.35)),
+                  Text(
+                    "$playerCount joueur${playerCount > 1 ? 's' : ''} dispo",
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: playerCount > 0
+                          ? Colors.green.shade300
+                          : Colors.grey,
                     ),
-                    child: Text(
-                      countdown,
-                      style: TextStyle(
-                        fontSize: 10,
-                        color: DndColors.fire,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  const Text(
+                    "Ma présence :",
+                    style: TextStyle(
+                        fontSize: 12, fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 4),
+                  _AvailabilitySelector(
+                    value: currentAvailability,
+                    onChanged: (value) async {
+                      await gameService.toggleAvailability(
+                          session.id, userId, value);
+                    },
                   ),
                 ],
-                const SizedBox(height: 4),
-                Text(
-                  "$playerCount joueur${playerCount > 1 ? 's' : ''} dispo",
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: playerCount > 0
-                        ? Colors.green.shade300
-                        : Colors.grey,
-                  ),
-                ),
-              ],
-            ),
-            trailing: _AvailabilityDropdown(
-              value: currentAvailability,
-              onChanged: (value) async {
-                if (value == null) return;
-                await gameService.toggleAvailability(
-                    session.id, userId, value);
-              },
-            ),
-            children: [
-              const Divider(height: 1, indent: 16, endIndent: 16),
+              ),
+              children: [
+                const Divider(height: 1, indent: 16, endIndent: 16),
 
-              // ICS export action row
-              _IcsExportRow(onExport: _exportIcs),
+                // ICS export action row
+                _IcsExportRow(onExport: _exportIcs),
 
-              _BeerInputRow(
-                controller: _beerController,
-                onConfirm: () async {
-                  final amount =
-                      int.tryParse(_beerController.text.trim());
-                  if (amount == null || amount < 0) {
-                    if (mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                            content: Text("Nombre invalide")),
-                      );
+                _BeerInputRow(
+                  controller: _beerController,
+                  onConfirm: () async {
+                    final amount =
+                        int.tryParse(_beerController.text.trim());
+                    if (amount == null || amount < 0) {
+                      if (mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                              content: Text("Nombre invalide")),
+                        );
+                      }
+                      return;
                     }
-                    return;
-                  }
-                  await gameService.setBeerContribution(
-                      session.id, userId, amount);
-                  _beerController.clear();
-                },
-              ),
-              AvailabilityList(
-                session: session,
-                usernameCache: usernameCache,
-              ),
-              BeerContributionsList(
-                session: session,
-                gameService: gameService,
-              ),
-              // MJ Notes
-              if (session.notes.isNotEmpty || widget.isAdmin)
-                _NotesSection(
+                    await gameService.setBeerContribution(
+                        session.id, userId, amount);
+                    _beerController.clear();
+                  },
+                ),
+                AvailabilityList(
+                  session: session,
+                  usernameCache: usernameCache,
+                ),
+                BeerContributionsList(
                   session: session,
                   gameService: gameService,
-                  isAdmin: widget.isAdmin,
                 ),
-              const SizedBox(height: DndSpacing.sm),
-            ],
+                // MJ Notes
+                if (session.notes.isNotEmpty || widget.isAdmin)
+                  _NotesSection(
+                    session: session,
+                    gameService: gameService,
+                    isAdmin: widget.isAdmin,
+                  ),
+                const SizedBox(height: DndSpacing.sm),
+              ],
+            ),
           ),
         ),
 
@@ -286,27 +345,53 @@ class _IcsExportRow extends StatelessWidget {
   }
 }
 
-// ─── AvailabilityDropdown ─────────────────────────────────────────────────────
+// ─── AvailabilitySelector ─────────────────────────────────────────────────────
 
-class _AvailabilityDropdown extends StatelessWidget {
+class _AvailabilitySelector extends StatelessWidget {
   final bool? value;
   final ValueChanged<bool?> onChanged;
 
-  const _AvailabilityDropdown({required this.value, required this.onChanged});
+  const _AvailabilitySelector({required this.value, required this.onChanged});
 
   @override
   Widget build(BuildContext context) {
-    return DropdownButton<bool?>(
-      value: value,
-      icon: const Icon(Icons.arrow_drop_down),
-      underline: const SizedBox.shrink(),
-      isDense: true,
-      items: const [
-        DropdownMenuItem(value: true, child: Text("✅ Présent")),
-        DropdownMenuItem(value: false, child: Text("❌ Absent")),
-        DropdownMenuItem(value: null, child: Text("❓ Non répondu")),
-      ],
-      onChanged: onChanged,
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.grey.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: Colors.grey.withValues(alpha: 0.2)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _buildOption("✅ Présent", true, Colors.green.shade400),
+          _buildOption("❌ Absent", false, Colors.red.shade400),
+          _buildOption("❓", null, Colors.grey.shade400),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildOption(String text, bool? optionValue, Color activeColor) {
+    final isSelected = value == optionValue;
+    return InkWell(
+      onTap: () => onChanged(optionValue),
+      borderRadius: BorderRadius.circular(20),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          color: isSelected ? activeColor.withValues(alpha: 0.2) : Colors.transparent,
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Text(
+          text,
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+            color: isSelected ? activeColor : Colors.grey,
+          ),
+        ),
+      ),
     );
   }
 }
