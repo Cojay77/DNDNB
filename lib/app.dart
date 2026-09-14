@@ -11,6 +11,7 @@ import 'screens/splash_screen.dart';
 import 'package:dndnb/screens/send_notification_screen.dart';
 import 'package:dndnb/screens/archived_sessions_screen.dart';
 import 'services/auth_service.dart';
+import 'main.dart' show navigatorKey;
 
 class DndApp extends ConsumerWidget {
   final RouteObserver<PageRoute> routeObserver;
@@ -29,6 +30,7 @@ class DndApp extends ConsumerWidget {
     return MaterialApp(
       title: 'D&D&B',
       scaffoldMessengerKey: scaffoldMessengerKey,
+      navigatorKey: navigatorKey,
       navigatorObservers: [routeObserver],
       themeMode: ThemeMode.light,
       theme: DndTheme.light,

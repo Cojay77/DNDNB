@@ -81,6 +81,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with RouteAware {
 
             // Next session hero card
             const NextSessionCard(),
+            const SizedBox(height: DndSpacing.md),
+
+            // Beer stock gauge (self-contained, reads its own providers)
+            const BeerStockGauge(),
             const SizedBox(height: DndSpacing.lg),
 
             // Navigation buttons
@@ -114,10 +118,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with RouteAware {
               homeMessage: homeMessage,
               releaseNote: releaseNote,
             ),
-            const SizedBox(height: DndSpacing.lg),
-
-            // Beer stock gauge (self-contained, reads its own providers)
-            const BeerStockGauge(),
             const SizedBox(height: DndSpacing.lg),
 
             // PWA install prompts (web only)

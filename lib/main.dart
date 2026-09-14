@@ -23,6 +23,9 @@ Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
 final GlobalKey<ScaffoldMessengerState> scaffoldMessengerKey =
     GlobalKey<ScaffoldMessengerState>();
 
+// ── Global navigator key so notification taps can navigate from outside the widget tree.
+final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
+
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
@@ -51,14 +54,17 @@ void main() async {
   // ── Handle notification click when app is in background ────────────────────
   FirebaseMessaging.onMessageOpenedApp.listen((RemoteMessage message) {
     debugPrint("Application ouverte via notification : ${message.notification?.title}");
-    // We could navigate here if needed
+    navigatorKey.currentState?.pushNamedAndRemoveUntil('/home', (route) => false);
   });
 
   // ── Handle notification click when app is terminated ───────────────────────
   final initialMessage = await FirebaseMessaging.instance.getInitialMessage();
   if (initialMessage != null) {
     debugPrint("Application lancée via notification : ${initialMessage.notification?.title}");
-    // We could navigate here if needed
+    // App is not yet built; schedule navigation after first frame
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      navigatorKey.currentState?.pushNamedAndRemoveUntil('/home', (route) => false);
+    });
   }
 
   // ── FCM foreground messages ────────────────────────────────────────────────
