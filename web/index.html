@@ -1,26 +1,19 @@
 <!DOCTYPE html>
 <html>
 
-<script type="module">
-  import { initializeApp } from "https://www.gstatic.com/firebasejs/9.6.10/firebase-app.js";
-  import { getMessaging } from "https://www.gstatic.com/firebasejs/9.6.10/firebase-messaging.js";
-
-  const firebaseConfig = {
-    apiKey: "AIzaSyA2hHdz8fse7fMJP8ygu05LtPUDbAqPKVQ",
-    authDomain: "dispo-des-bros.firebaseapp.com",
-    databaseURL: "https://dispo-des-bros-default-rtdb.europe-west1.firebasedatabase.app",
-    projectId: "dispo-des-bros",
-    messagingSenderId: "604239799472",
-    appId: "1:604239799472:web:c1eb4d25703e47f6c88775"
-  };
-
-  const app = initializeApp(firebaseConfig);
-
-  navigator.serviceWorker.register("/firebase-messaging-sw.js").then((registration) => {
-    console.log("✅ SW enregistré via JS avec scope :", registration.scope);
-    const messaging = getMessaging(app, { serviceWorkerRegistration: registration });
-    window.messaging = messaging;
-  });
+<script>
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker
+      .register("/firebase-messaging-sw.js", {
+        scope: "/firebase-cloud-messaging-push-scope",
+      })
+      .then((registration) => {
+        console.log("✅ SW FCM enregistré avec scope :", registration.scope);
+      })
+      .catch((err) => {
+        console.warn("⚠️ Erreur enregistrement SW FCM :", err);
+      });
+  }
 </script>
 
 <head>

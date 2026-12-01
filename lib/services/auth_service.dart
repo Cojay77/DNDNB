@@ -92,22 +92,22 @@ class AuthService {
 
   User? get currentUser => _auth.currentUser;
 
+  Future<String?> _getFcmToken() async {
+    if (kIsWeb) {
+      // VAPID_KEY must be injected at build time via:
+      //   flutter build web --dart-define=VAPID_KEY=<your_key>
+      // If missing, getToken() will throw and be caught by the caller.
+      const vapidKey = String.fromEnvironment('VAPID_KEY');
+      assert(vapidKey.isNotEmpty, 'VAPID_KEY must be set at build time');
+      return FirebaseMessaging.instance.getToken(vapidKey: vapidKey);
+    }
+    return FirebaseMessaging.instance.getToken();
+  }
+
   /// Register FCM token for push notifications
   Future<void> registerToken(String userId) async {
     try {
-      String? token;
-
-      if (kIsWeb) {
-        // VAPID_KEY must be injected at build time via:
-        //   flutter build web --dart-define=VAPID_KEY=<your_key>
-        // If missing, getToken() will throw and be caught below.
-        const vapidKey = String.fromEnvironment('VAPID_KEY');
-        assert(vapidKey.isNotEmpty, 'VAPID_KEY must be set at build time');
-        token = await FirebaseMessaging.instance.getToken(vapidKey: vapidKey);
-      } else {
-        token = await FirebaseMessaging.instance.getToken();
-      }
-
+      final token = await _getFcmToken();
       if (token != null) {
         final ref = FirebaseDatabase.instance.ref('webTokens/$userId');
         await ref.set(token);
@@ -121,7 +121,8 @@ class AuthService {
   /// Refresh token if it changed
   Future<void> refreshTokenIfNeeded(String userId) async {
     try {
-      final token = await FirebaseMessaging.instance.getToken();
+      final token = await _getFcmToken();
+      if (token == null) return;
       final ref = FirebaseDatabase.instance.ref('webTokens/$userId');
       final snapshot = await ref.get();
 

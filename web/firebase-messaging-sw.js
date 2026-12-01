@@ -1,8 +1,65 @@
 // web/firebase-messaging-sw.js
 // Handles FCM messages when the app is in the background or closed.
 
-importScripts('https://www.gstatic.com/firebasejs/9.6.10/firebase-app-compat.js');
-importScripts('https://www.gstatic.com/firebasejs/9.6.10/firebase-messaging-compat.js');
+// Register notificationclick BEFORE firebase.messaging() so our handler runs first
+// and Firebase's internal handler does not swallow or misroute the click.
+self.addEventListener('notificationclick', function (event) {
+  event.stopImmediatePropagation();
+  event.notification.close();
+
+  const rawUrl =
+    event.notification.data?.url ||
+    event.notification.data?.FCM_MSG?.fcmOptions?.link ||
+    event.notification.data?.FCM_MSG?.notification?.click_action ||
+    '/';
+  const targetUrl = new URL(rawUrl, self.location.origin).href;
+
+  event.waitUntil(
+    (async () => {
+      const clientList = await clients.matchAll({
+        type: 'window',
+        includeUncontrolled: true,
+      });
+
+      const sameOriginClients = clientList.filter(
+        (client) => client.url && client.url.startsWith(self.location.origin)
+      );
+
+      // Prefer a client already at the target URL or currently visible
+      sameOriginClients.sort((a, b) => {
+        const aExact = a.url === targetUrl ? 1 : 0;
+        const bExact = b.url === targetUrl ? 1 : 0;
+        if (aExact !== bExact) return bExact - aExact;
+        const aVis = a.visibilityState === 'visible' ? 1 : 0;
+        const bVis = b.visibilityState === 'visible' ? 1 : 0;
+        return bVis - aVis;
+      });
+
+      for (const client of sameOriginClients) {
+        try {
+          if ('focus' in client) {
+            const focused = await client.focus();
+            if (focused) {
+              if (rawUrl !== '/' && focused.url !== targetUrl && 'navigate' in focused) {
+                await focused.navigate(targetUrl).catch(() => {});
+              }
+              return focused;
+            }
+          }
+        } catch (err) {
+          console.warn('[SW] client.focus() failed, falling back to openWindow:', err);
+        }
+      }
+
+      if (clients.openWindow) {
+        return clients.openWindow(targetUrl);
+      }
+    })()
+  );
+});
+
+importScripts('https://www.gstatic.com/firebasejs/11.5.0/firebase-app-compat.js');
+importScripts('https://www.gstatic.com/firebasejs/11.5.0/firebase-messaging-compat.js');
 
 firebase.initializeApp({
   apiKey: "AIzaSyA2hHdz8fse7fMJP8ygu05LtPUDbAqPKVQ",
@@ -39,28 +96,4 @@ messaging.onBackgroundMessage((payload) => {
       url: '/',
     },
   });
-});
-
-// Notification click: focus or open the app, then close the notification
-self.addEventListener('notificationclick', function (event) {
-  event.notification.close(); // dismiss immediately on click
-
-  const targetUrl = event.notification.data?.url ?? '/';
-
-  event.waitUntil(
-    clients
-      .matchAll({ type: 'window', includeUncontrolled: true })
-      .then(function (clientList) {
-        // If the app is already open in a tab, focus it
-        for (const client of clientList) {
-          if ('focus' in client) {
-            return client.focus();
-          }
-        }
-        // Otherwise open a new tab/window
-        if (clients.openWindow) {
-          return clients.openWindow(targetUrl);
-        }
-      })
-  );
 });
