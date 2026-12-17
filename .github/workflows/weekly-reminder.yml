@@ -3,7 +3,7 @@ name: Weekly Session Reminder
 on:
   schedule:
     # Every Monday at 09:00 UTC (10:00 CET / 11:00 CEST)
-    - cron: '0 9 * * 1'
+    - cron: '0 10 * * 6'
   workflow_dispatch:
 
 jobs:
