@@ -1,5 +1,5 @@
+import 'package:dndnb/services/notification_service.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:firebase_database/firebase_database.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -39,10 +39,7 @@ void main() async {
     final user = FirebaseAuth.instance.currentUser;
     if (user != null) {
       try {
-        await FirebaseDatabase.instance
-            .ref("webTokens/${user.uid}")
-            .set(newToken);
-        debugPrint("✅ Nouveau token enregistré dans la base");
+        await NotificationService.instance.saveToken(user.uid, newToken);
       } catch (e) {
         debugPrint("❌ Erreur enregistrement nouveau token : $e");
       }
@@ -71,8 +68,11 @@ void main() async {
   // When the app is open, FCM suppresses the OS notification.
   // We show an in-app SnackBar instead so the user doesn't miss it.
   FirebaseMessaging.onMessage.listen((RemoteMessage message) {
-    final title = message.notification?.title ?? 'D&D&B';
-    final body  = message.notification?.body;
+    final title = message.notification?.title ??
+        message.data['title']?.toString() ??
+        'D&D&B';
+    final body = message.notification?.body ??
+        message.data['body']?.toString();
     if (body == null || body.isEmpty) return;
 
     scaffoldMessengerKey.currentState?.showSnackBar(

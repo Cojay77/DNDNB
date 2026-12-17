@@ -1,0 +1,30 @@
+name: Weekly Session Reminder
+
+on:
+  schedule:
+    # Every Monday at 09:00 UTC (10:00 CET / 11:00 CEST)
+    - cron: '0 9 * * 1'
+  workflow_dispatch:
+
+jobs:
+  remind:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install notification dependencies
+        working-directory: scripts/notifications
+        run: npm install --no-audit --no-fund
+
+      - name: Send weekly session reminders
+        working-directory: scripts/notifications
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: node weekly-reminder.mjs

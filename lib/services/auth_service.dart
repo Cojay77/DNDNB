@@ -1,7 +1,6 @@
+import 'package:dndnb/services/notification_service.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_database/firebase_database.dart';
-import 'package:firebase_messaging/firebase_messaging.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Provides the current Firebase Auth user as a stream
@@ -92,47 +91,14 @@ class AuthService {
 
   User? get currentUser => _auth.currentUser;
 
-  Future<String?> _getFcmToken() async {
-    if (kIsWeb) {
-      // VAPID_KEY must be injected at build time via:
-      //   flutter build web --dart-define=VAPID_KEY=<your_key>
-      // If missing, getToken() will throw and be caught by the caller.
-      const vapidKey = String.fromEnvironment('VAPID_KEY');
-      assert(vapidKey.isNotEmpty, 'VAPID_KEY must be set at build time');
-      return FirebaseMessaging.instance.getToken(vapidKey: vapidKey);
-    }
-    return FirebaseMessaging.instance.getToken();
-  }
-
-  /// Register FCM token for push notifications
+  /// Sync FCM token for push notifications if already authorized
   Future<void> registerToken(String userId) async {
-    try {
-      final token = await _getFcmToken();
-      if (token != null) {
-        final ref = FirebaseDatabase.instance.ref('webTokens/$userId');
-        await ref.set(token);
-        debugPrint("✅ Token enregistré : $token");
-      }
-    } catch (e) {
-      debugPrint("❌ Erreur lors de l'enregistrement du token : $e");
-    }
+    await NotificationService.instance.syncTokenIfAuthorized(userId);
   }
 
-  /// Refresh token if it changed
+  /// Refresh token if it changed (only when permission is already granted)
   Future<void> refreshTokenIfNeeded(String userId) async {
-    try {
-      final token = await _getFcmToken();
-      if (token == null) return;
-      final ref = FirebaseDatabase.instance.ref('webTokens/$userId');
-      final snapshot = await ref.get();
-
-      if (snapshot.value != token) {
-        await ref.set(token);
-        debugPrint("Token mis à jour : $token");
-      }
-    } catch (e) {
-      debugPrint("❌ Erreur refresh token : $e");
-    }
+    await NotificationService.instance.syncTokenIfAuthorized(userId);
   }
 }
 

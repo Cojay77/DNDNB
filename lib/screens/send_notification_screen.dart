@@ -71,10 +71,14 @@ class _SendNotificationScreenState extends State<SendNotificationScreen> {
         'title': title,
         'message': message,
         'timestamp': DateTime.now().toIso8601String(),
+        'sentAt': null,
       });
       if (mounted) {
         setState(() {
-          _notifStatus = _Status(ok: true, text: "Notification envoyée !");
+          _notifStatus = _Status(
+            ok: true,
+            text: "Notification enregistrée ! Envoi automatique par GitHub Actions sous peu.",
+          );
           _sendingNotif = false;
         });
         _titleCtrl.clear();

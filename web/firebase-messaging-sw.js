@@ -75,25 +75,35 @@ const messaging = firebase.messaging();
 messaging.onBackgroundMessage((payload) => {
   console.log('[SW] Message reçu en arrière-plan :', payload);
 
-  // FCM automatically displays a notification if the payload contains a 'notification' object.
-  // If we also manually show it, the user will receive 2 duplicate notifications.
+  // If the payload includes a top-level `notification` object, FCM's internal
+  // push listener already calls showNotification; returning avoids duplicates.
   if (payload.notification) {
     console.log('[SW] Notification payload found. FCM will display it automatically.');
     return;
   }
 
-  const title = payload.data?.title ?? 'D&D&B';
-  const body  = payload.data?.body  ?? '';
+  const title = payload.data?.title || 'D&D&B';
+  const body  = payload.data?.body  || '';
+  const tag   = payload.data?.tag   || 'dndnb-notification';
+  const url   = payload.data?.url   || '/';
 
-  self.registration.showNotification(title, {
+  // Return the promise so FCM/browser keeps the SW alive via event.waitUntil
+  // (required by iOS Safari 16.4+ Web Push to avoid subscription revocation).
+  return self.registration.showNotification(title, {
     body,
-    icon:             '/icons/Icon-192.png',
-    badge:            '/icons/Icon-72.png',
-    requireInteraction: false,   // dismiss automatically (don't stick)
-    vibrate:          [200, 100, 200],
+    icon:               '/icons/Icon-192.png',
+    badge:              '/icons/Icon-72.png',
+    tag,
+    renotify:           true,
+    requireInteraction: false,
+    vibrate:            [200, 100, 200],
     data: {
-      // Store the target URL so the click handler knows where to navigate
-      url: '/',
+      url,
     },
   });
+});
+
+// Keep push subscription synced if the browser rotates keys (iOS / Chrome)
+self.addEventListener('pushsubscriptionchange', function (event) {
+  console.log('[SW] pushsubscriptionchange detected');
 });

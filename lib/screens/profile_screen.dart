@@ -1,4 +1,5 @@
 import 'package:dndnb/utils/theme.dart';
+import 'package:dndnb/widgets/notification_opt_in_card.dart';
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -162,6 +163,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ),
                     ),
             ),
+            const SizedBox(height: DndSpacing.xl),
+
+            // Device push notification status & opt-in
+            const NotificationOptInCard(onlyWhenActionNeeded: false),
           ],
         ),
       ),

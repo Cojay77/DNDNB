@@ -1,0 +1,41 @@
+name: Send Custom Notification
+
+on:
+  schedule:
+    # Check every 30 minutes for pending admin notifications queued in RTDB
+    - cron: '*/30 * * * *'
+  workflow_dispatch:
+    inputs:
+      title:
+        description: 'Notification title (leave empty to send pending RTDB customNotification)'
+        required: false
+        default: ''
+      message:
+        description: 'Notification body (leave empty to send pending RTDB customNotification)'
+        required: false
+        default: ''
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install notification dependencies
+        working-directory: scripts/notifications
+        run: npm install --no-audit --no-fund
+
+      - name: Send custom notification
+        working-directory: scripts/notifications
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          CUSTOM_TITLE: ${{ github.event.inputs.title }}
+          CUSTOM_BODY: ${{ github.event.inputs.message }}
+        run: node send-custom.mjs

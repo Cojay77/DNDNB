@@ -1,5 +1,6 @@
 import 'package:dndnb/widgets/beer_stock_gauge.dart';
 import 'package:dndnb/widgets/next_session_card.dart';
+import 'package:dndnb/widgets/notification_opt_in_card.dart';
 import 'package:dndnb/widgets/update_banner.dart';
 import 'package:dndnb/utils/platform_utils.dart';
 import 'package:dndnb/utils/theme.dart';
@@ -85,6 +86,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with RouteAware {
 
             // Beer stock gauge (self-contained, reads its own providers)
             const BeerStockGauge(),
+
+            // Notification opt-in prompt (auto-hides once enabled)
+            const NotificationOptInCard(onlyWhenActionNeeded: true),
             const SizedBox(height: DndSpacing.lg),
 
             // Navigation buttons
