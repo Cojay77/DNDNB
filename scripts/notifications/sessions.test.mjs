@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  buildWeeklyReminderMessage,
   extractUserTokens,
   getUpcomingSessions,
   parseSessionDateKey,
@@ -52,4 +53,24 @@ test('extractUserTokens handles legacy strings and multi-device maps', () => {
       { key: 'ios_1', token: 'tok-b' },
     ]
   );
+});
+
+test('buildWeeklyReminderMessage nudges only when next upcoming session has no response', () => {
+  const nextSession = {
+    id: 'next',
+    title: 'La Taverne',
+    date: 'Dimanche 20 décembre 2026',
+    status: 'confirmée',
+    availability: { u_yes: true, u_no: false },
+  };
+
+  const responderMsg = buildWeeklyReminderMessage('u_yes', nextSession);
+  assert.match(responderMsg.title, /Rappel hebdo/);
+
+  const absentResponderMsg = buildWeeklyReminderMessage('u_no', nextSession);
+  assert.match(absentResponderMsg.title, /Rappel hebdo/);
+
+  const nonResponderMsg = buildWeeklyReminderMessage('u_missing', nextSession);
+  assert.match(nonResponderMsg.title, /Ta dispo est attendue/);
+  assert.match(nonResponderMsg.body, /La Taverne/);
 });

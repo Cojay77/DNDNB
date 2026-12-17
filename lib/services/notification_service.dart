@@ -148,11 +148,31 @@ class NotificationService {
     }
   }
 
+  Future<void> _deleteCachedTokenSafely() async {
+    try {
+      await FirebaseMessaging.instance.deleteToken();
+    } catch (e) {
+      debugPrint('⚠️ Impossible de supprimer le token en cache : $e');
+    }
+  }
+
   /// Refreshes this device's token silently only if permission is already granted.
+  /// If this device has no entry in RTDB (e.g. pruned as stale or legacy string),
+  /// clears the browser's cached token first so FCM issues a fresh subscription.
   Future<void> syncTokenIfAuthorized(String userId) async {
     try {
       final status = await getStatus();
       if (status != NotificationStatus.enabled) return;
+
+      final deviceId = await _getOrCreateDeviceId();
+      final existing = await _db.ref('webTokens/$userId').get();
+      final hasDeviceEntry = existing.exists &&
+          existing.value is Map &&
+          (existing.value as Map)[deviceId] is Map;
+
+      if (!hasDeviceEntry) {
+        await _deleteCachedTokenSafely();
+      }
 
       final token = await _getFcmToken();
       if (token == null || token.isEmpty) return;
@@ -160,6 +180,25 @@ class NotificationService {
       await saveToken(userId, token);
     } catch (e) {
       debugPrint('❌ Erreur sync token : $e');
+    }
+  }
+
+  /// Forces a fresh FCM token mint (`deleteToken` + `getToken`) when the user
+  /// explicitly taps "Synchroniser" in their profile.
+  Future<NotificationStatus> forceRefreshToken(String userId) async {
+    final status = await getStatus();
+    if (status != NotificationStatus.enabled) return status;
+
+    try {
+      await _deleteCachedTokenSafely();
+      final token = await _getFcmToken();
+      if (token != null && token.isNotEmpty) {
+        await saveToken(userId, token);
+      }
+      return NotificationStatus.enabled;
+    } catch (e) {
+      debugPrint('❌ Erreur régénération token : $e');
+      return await getStatus();
     }
   }
 

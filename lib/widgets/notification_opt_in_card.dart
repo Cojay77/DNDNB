@@ -70,14 +70,14 @@ class _NotificationOptInCardState extends ConsumerState<NotificationOptInCard> {
     if (user == null || _busy) return;
 
     setState(() => _busy = true);
-    await NotificationService.instance.syncTokenIfAuthorized(user.uid);
+    await NotificationService.instance.forceRefreshToken(user.uid);
     ref.invalidate(notificationStatusProvider);
     if (!mounted) return;
     setState(() => _busy = false);
 
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
-        content: Text('✅ Appareil synchronisé pour les notifications.'),
+        content: Text('✅ Jeton de notification régénéré pour cet appareil.'),
         behavior: SnackBarBehavior.floating,
       ),
     );

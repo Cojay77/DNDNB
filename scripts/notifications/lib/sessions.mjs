@@ -132,3 +132,32 @@ export function extractUserTokens(rawNode) {
 
   return entries;
 }
+
+/**
+ * Builds the weekly reminder notification for [uid] based strictly on the next
+ * upcoming session (`upcoming[0]`). Non-responders are nudged only if they
+ * have not answered that next session; further sessions are not nudged.
+ */
+export function buildWeeklyReminderMessage(uid, nextSession) {
+  const nextLabel = nextSession.title
+    ? `${nextSession.title} (${nextSession.date})`
+    : nextSession.date;
+  const presentCount = Object.values(nextSession.availability || {}).filter(
+    (v) => v === true
+  ).length;
+
+  const response = nextSession.availability?.[uid];
+  const hasResponded = response !== undefined && response !== null;
+
+  if (!hasResponded) {
+    return {
+      title: '⏳ D&D&B — Ta dispo est attendue !',
+      body: `Prochaine session : ${nextLabel} (${nextSession.status}, ${presentCount} présent(s)). Pense à indiquer si tu viens !`,
+    };
+  }
+
+  return {
+    title: '🎲 D&D&B — Rappel hebdo',
+    body: `Prochaine session : ${nextLabel} • Statut : ${nextSession.status} (${presentCount} présent(s)).`,
+  };
+}

@@ -29,9 +29,20 @@ export function initFirebaseAdmin() {
 
   admin.initializeApp({ credential, databaseURL });
   return {
+    app: admin.app(),
     db: admin.database(),
     messaging: admin.messaging(),
   };
+}
+
+/**
+ * Cleanly closes Firebase Admin SDK connections (RTDB keep-alive sockets)
+ * so Node.js exits immediately when the script finishes.
+ */
+export async function closeFirebaseAdmin(app) {
+  if (app) {
+    await app.delete();
+  }
 }
 
 /**
@@ -83,8 +94,9 @@ export async function sendToUserDevices(
 
       failed += 1;
       const code = res.error?.code || 'unknown';
+      const msg = res.error?.message || '';
       console.warn(
-        `[FCM] Failed for uid=${uid} key=${entry.key ?? 'legacy'}: ${code}`
+        `[FCM] Failed for uid=${uid} key=${entry.key ?? 'legacy'}: ${code}${msg ? ` (${msg})` : ''}`
       );
 
       if (INVALID_TOKEN_CODES.has(code)) {
