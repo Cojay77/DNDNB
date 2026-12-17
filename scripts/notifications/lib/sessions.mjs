@@ -161,3 +161,22 @@ export function buildWeeklyReminderMessage(uid, nextSession) {
     body: `Prochaine session : ${nextLabel} • Statut : ${nextSession.status} (${presentCount} présent(s)).`,
   };
 }
+
+const PERMANENT_TOKEN_ERROR_CODES = new Set([
+  'messaging/registration-token-not-registered',
+  'messaging/invalid-registration-token',
+  'messaging/invalid-argument',
+]);
+
+/**
+ * Returns true if an FCM send error means the token is permanently dead
+ * (unregistered, malformed, or rejected with 403 THIRD_PARTY_PERMISSION_DENIED
+ * due to a mismatched/revoked VAPID push subscription).
+ */
+export function isPermanentTokenError(code, message = '') {
+  if (PERMANENT_TOKEN_ERROR_CODES.has(code)) return true;
+  return (
+    code === 'messaging/unknown-error' &&
+    String(message).includes('THIRD_PARTY_PERMISSION_DENIED')
+  );
+}

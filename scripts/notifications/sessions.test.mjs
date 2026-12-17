@@ -4,6 +4,7 @@ import {
   buildWeeklyReminderMessage,
   extractUserTokens,
   getUpcomingSessions,
+  isPermanentTokenError,
   parseSessionDateKey,
 } from './lib/sessions.mjs';
 
@@ -73,4 +74,17 @@ test('buildWeeklyReminderMessage nudges only when next upcoming session has no r
   const nonResponderMsg = buildWeeklyReminderMessage('u_missing', nextSession);
   assert.match(nonResponderMsg.title, /Ta dispo est attendue/);
   assert.match(nonResponderMsg.body, /La Taverne/);
+});
+
+test('isPermanentTokenError detects unregistered and THIRD_PARTY_PERMISSION_DENIED errors', () => {
+  assert.equal(isPermanentTokenError('messaging/registration-token-not-registered'), true);
+  assert.equal(isPermanentTokenError('messaging/invalid-argument'), true);
+  assert.equal(
+    isPermanentTokenError(
+      'messaging/unknown-error',
+      'Permission denied... errorCode: THIRD_PARTY_PERMISSION_DENIED'
+    ),
+    true
+  );
+  assert.equal(isPermanentTokenError('messaging/unknown-error', 'Transient 503'), false);
 });

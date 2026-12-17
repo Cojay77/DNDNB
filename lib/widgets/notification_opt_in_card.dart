@@ -70,14 +70,19 @@ class _NotificationOptInCardState extends ConsumerState<NotificationOptInCard> {
     if (user == null || _busy) return;
 
     setState(() => _busy = true);
-    await NotificationService.instance.forceRefreshToken(user.uid);
+    final ok = await NotificationService.instance.forceRefreshToken(user.uid);
     ref.invalidate(notificationStatusProvider);
     if (!mounted) return;
     setState(() => _busy = false);
 
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('✅ Jeton de notification régénéré pour cet appareil.'),
+      SnackBar(
+        content: Text(
+          ok
+              ? '✅ Jeton de notification régénéré pour cet appareil.'
+              : '⚠️ Impossible de régénérer le jeton. Vérifie ta connexion et réessaye.',
+        ),
+        backgroundColor: ok ? DndColors.beerGreen : DndColors.beerOrange,
         behavior: SnackBarBehavior.floating,
       ),
     );

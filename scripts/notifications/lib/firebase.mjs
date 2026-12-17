@@ -1,13 +1,8 @@
 import admin from 'firebase-admin';
+import { isPermanentTokenError } from './sessions.mjs';
 
 const DEFAULT_DATABASE_URL =
   'https://dispo-des-bros-default-rtdb.europe-west1.firebasedatabase.app';
-
-const INVALID_TOKEN_CODES = new Set([
-  'messaging/registration-token-not-registered',
-  'messaging/invalid-registration-token',
-  'messaging/invalid-argument',
-]);
 
 export function initFirebaseAdmin() {
   if (admin.apps.length > 0) {
@@ -89,6 +84,9 @@ export async function sendToUserDevices(
 
       if (res.success) {
         sent += 1;
+        console.log(
+          `[FCM] Sent to uid=${uid} key=${entry.key ?? 'legacy'}`
+        );
         continue;
       }
 
@@ -99,7 +97,7 @@ export async function sendToUserDevices(
         `[FCM] Failed for uid=${uid} key=${entry.key ?? 'legacy'}: ${code}${msg ? ` (${msg})` : ''}`
       );
 
-      if (INVALID_TOKEN_CODES.has(code)) {
+      if (isPermanentTokenError(code, msg)) {
         const refPath = entry.key
           ? `webTokens/${uid}/${entry.key}`
           : `webTokens/${uid}`;

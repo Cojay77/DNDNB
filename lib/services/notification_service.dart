@@ -156,25 +156,32 @@ class NotificationService {
     }
   }
 
+  Future<String?> _getFcmTokenWithRetry() async {
+    try {
+      return await _getFcmToken();
+    } catch (e) {
+      debugPrint('⚠️ Premier essai getToken échoué, nouvelle tentative : $e');
+      await Future.delayed(const Duration(milliseconds: 350));
+      return _getFcmToken();
+    }
+  }
+
   /// Refreshes this device's token silently only if permission is already granted.
-  /// If this device has no entry in RTDB (e.g. pruned as stale or legacy string),
-  /// clears the browser's cached token first so FCM issues a fresh subscription.
+  /// Only clears the browser's cached token when the server has completely
+  /// pruned `webTokens/<userId>`, avoiding unnecessary `deleteToken()` races
+  /// when migrating legacy strings or adding a new device.
   Future<void> syncTokenIfAuthorized(String userId) async {
     try {
       final status = await getStatus();
       if (status != NotificationStatus.enabled) return;
 
-      final deviceId = await _getOrCreateDeviceId();
       final existing = await _db.ref('webTokens/$userId').get();
-      final hasDeviceEntry = existing.exists &&
-          existing.value is Map &&
-          (existing.value as Map)[deviceId] is Map;
-
-      if (!hasDeviceEntry) {
+      if (!existing.exists) {
         await _deleteCachedTokenSafely();
+        await Future.delayed(const Duration(milliseconds: 300));
       }
 
-      final token = await _getFcmToken();
+      final token = await _getFcmTokenWithRetry();
       if (token == null || token.isEmpty) return;
 
       await saveToken(userId, token);
@@ -184,21 +191,24 @@ class NotificationService {
   }
 
   /// Forces a fresh FCM token mint (`deleteToken` + `getToken`) when the user
-  /// explicitly taps "Synchroniser" in their profile.
-  Future<NotificationStatus> forceRefreshToken(String userId) async {
+  /// explicitly taps "Synchroniser" in their profile. Returns `true` if a token
+  /// was saved.
+  Future<bool> forceRefreshToken(String userId) async {
     final status = await getStatus();
-    if (status != NotificationStatus.enabled) return status;
+    if (status != NotificationStatus.enabled) return false;
 
     try {
       await _deleteCachedTokenSafely();
-      final token = await _getFcmToken();
+      await Future.delayed(const Duration(milliseconds: 300));
+      final token = await _getFcmTokenWithRetry();
       if (token != null && token.isNotEmpty) {
         await saveToken(userId, token);
+        return true;
       }
-      return NotificationStatus.enabled;
+      return false;
     } catch (e) {
       debugPrint('❌ Erreur régénération token : $e');
-      return await getStatus();
+      return false;
     }
   }
 
